@@ -1,0 +1,23 @@
+# Secrets : ne jamais les mettre sur GitHub (les valeurs vont dans les variables Render)
+.env
+
+# Installé automatiquement
+node_modules/
+
+# Données de test locales (en ligne, tout est dans la base Neon)
+data/db.json
+data/db.json.tmp
+data/photos/
+data/cachet.png
+data/outbox/
+
+# Fichiers de travail
+data/*.xlsx
+data/members_exemple.csv
+sauvegardes/
+.claude/
+*.cmd
+.railwayignore
+pour-github/
+data/members.csv
+_a_supprimer/

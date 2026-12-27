@@ -1,0 +1,33 @@
+# Déploiement du site des cartes EJS sur Render (gratuit), à partir du dépôt GitHub.
+# Render > New > Blueprint > choisir ce dépôt : il lit ce fichier et demande les valeurs marquées sync: false.
+services:
+  - type: web
+    name: cartes-ejs
+    runtime: node
+    plan: free
+    region: frankfurt          # le plus proche d'Abidjan parmi les régions Render
+    buildCommand: npm ci && node scripts/decode-assets.js
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true           # chaque modification envoyée sur GitHub est mise en ligne automatiquement
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL      # adresse de la base Neon (postgresql://…?sslmode=require)
+        sync: false
+      - key: ADMIN_PASSWORD    # mot de passe de /admin : long et unique
+        sync: false
+      - key: PUBLIC_URL        # adresse du site Render, ex. https://cartes-ejs.onrender.com
+        sync: false
+      - key: MAIL_FROM         # "EJS - Cartes de membre <adresse vérifiée dans Brevo>"
+        sync: false
+      - key: BREVO_API_KEY     # clé API Brevo (commence par xkeysib-)
+        sync: false
+      - key: ADMIN_EMAIL       # facultatif : reçoit une alerte à chaque demande
+        sync: false
+      - key: EJS_SEASON
+        value: "2026"
+      - key: TRUST_PROXY
+        value: "1"
+# La liste des membres n'est PAS dans ce dépôt (public) : dans Render > cartes-ejs > Environment > Secret Files,
+# ajouter un fichier nommé members.csv (contenu de data/members.csv). Le site le lit dans /etc/secrets/members.csv.

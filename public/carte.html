@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Ma carte EJS</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/logo.jpg">
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <img class="brand-logo" src="/logo.jpg" alt="ENSEA Junior Services">
+      <div>
+        <h1>Ma carte de membre</h1>
+        <p class="sub">Gardez ce lien pour vous</p>
+      </div>
+    </header>
+
+    <section class="panel" id="cardPanel" hidden>
+      <p class="hint">Numéro de membre : <strong id="memberId"></strong></p>
+      <div class="card-wrap">
+        <canvas id="cardCanvas" width="1012" height="638" aria-label="Carte de membre"></canvas>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="printBtn">Imprimer</button>
+        <button type="button" class="btn primary" id="downloadBtn">Télécharger (PNG)</button>
+      </div>
+    </section>
+
+    <section class="panel center" id="loading">
+      <p class="hint">Chargement de votre carte…</p>
+    </section>
+
+    <section class="panel center" id="errorPanel" hidden>
+      <div class="big-icon bad" aria-hidden="true">!</div>
+      <h2>Carte introuvable</h2>
+      <p id="errorText"></p>
+      <a class="btn primary" href="/">Faire une demande</a>
+    </section>
+  </div>
+
+  <div id="printArea" aria-hidden="true"><img id="printImg" alt=""></div>
+
+  <script src="/card.js"></script>
+  <script>
+    (async function () {
+      const $ = s => document.querySelector(s);
+      const token = location.pathname.split('/').pop();
+      let card;
+      try {
+        const res = await fetch(`/api/card?t=${encodeURIComponent(token)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        card = data.card;
+        await window.EJSCard.drawCard($('#cardCanvas'), card);
+        $('#memberId').textContent = card.id;
+        $('#cardPanel').hidden = false;
+      } catch (err) {
+        $('#errorText').textContent = err.message || 'Cette carte est introuvable.';
+        $('#errorPanel').hidden = false;
+      } finally {
+        $('#loading').hidden = true;
+      }
+
+      $('#downloadBtn').addEventListener('click', () => {
+        window.EJSCard.toPng($('#cardCanvas')).then(blob => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `carte-${card.id}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
+      });
+
+      $('#printBtn').addEventListener('click', () => {
+        const img = $('#printImg');
+        img.onload = () => { img.onload = null; window.print(); };
+        img.src = $('#cardCanvas').toDataURL('image/png');
+      });
+    })();
+  </script>
+</body>
+</html>

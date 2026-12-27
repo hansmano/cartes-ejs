@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Vérification de carte EJS</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/logo.jpg">
+</head>
+<body>
+  <div class="page narrow">
+    <header class="top">
+      <img class="brand-logo" src="/logo.jpg" alt="ENSEA Junior Services">
+      <div>
+        <h1>Vérification de carte</h1>
+        <p class="sub">Comparez la photo ci-dessous avec la personne et sa carte</p>
+      </div>
+    </header>
+
+    <section class="panel center" id="loading"><p class="hint">Vérification…</p></section>
+
+    <section class="panel verify valid" id="validPanel" hidden>
+      <div class="verdict"><span aria-hidden="true">✓</span> Carte valide</div>
+      <div class="verify-body">
+        <img id="vPhoto" alt="Photo officielle du membre">
+        <dl>
+          <dt>Nom</dt><dd id="vNom"></dd>
+          <dt>Prénom</dt><dd id="vPrenom"></dd>
+          <dt>Classe</dt><dd id="vClasse"></dd>
+          <dt>N° de membre</dt><dd id="vId" class="mono"></dd>
+          <dt>Saison</dt><dd id="vSeason"></dd>
+        </dl>
+      </div>
+      <p class="hint small">Si la photo ou les informations ne correspondent pas à la carte présentée, la carte a été modifiée.</p>
+    </section>
+
+    <section class="panel verify invalid" id="invalidPanel" hidden>
+      <div class="verdict"><span aria-hidden="true">✕</span> Carte non valide</div>
+      <p>Cette carte n'existe pas ou a été annulée par l'EJS.</p>
+    </section>
+  </div>
+
+  <script>
+    (async function () {
+      const $ = s => document.querySelector(s);
+      const code = location.pathname.split('/').pop();
+      try {
+        const res = await fetch(`/api/check?c=${encodeURIComponent(code)}`);
+        const data = await res.json();
+        if (!res.ok || !data.valid) throw new Error();
+        const c = data.card;
+        $('#vPhoto').src = c.photo;
+        $('#vNom').textContent = c.nom.toUpperCase();
+        $('#vPrenom').textContent = c.prenom;
+        $('#vClasse').textContent = c.classe;
+        $('#vId').textContent = c.id;
+        $('#vSeason').textContent = c.season;
+        $('#validPanel').hidden = false;
+      } catch {
+        $('#invalidPanel').hidden = false;
+      } finally {
+        $('#loading').hidden = true;
+      }
+    })();
+  </script>
+</body>
+</html>

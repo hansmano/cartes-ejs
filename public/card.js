@@ -4,7 +4,8 @@
  * mais l'image est dessinée deux fois plus fine (600 dpi) pour que les petits textes soient nets à l'impression.
  * Repère : 12 unités = 1 mm environ.
  *
- * drawCard(canvas, carte, options) :
+ * drawCard(canvas, carte, options) : recto. drawBack(canvas, carte, options) : verso (même dessin pour tous).
+ * drawCard options :
  *   preview : true  -> aperçu pour le membre (mention APERÇU, sans numéro ni QR code)
  *   square  : true  -> coins droits, pour la planche A4 à découper
  *   official: true  -> carte à signer : laisse la place de la signature et pose le cachet (options.cachet)
@@ -330,7 +331,7 @@
     if (cachet) {
       ctx.save();
       ctx.globalCompositeOperation = 'multiply';
-      drawContain(ctx, cachet, sc - 155, 424, 210, 162); // décalé à gauche : la signature passe à droite et par-dessus
+      drawContain(ctx, cachet, sc - 175, 424, 350, 162); // centré sous « Le Directeur Général » (cachet + signature)
       ctx.restore();
     } else if (!options.official) {
       ctx.fillStyle = C.label;
@@ -351,6 +352,199 @@
       spacing(ctx, 0);
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  /* ---------- Verso (le même pour tous les membres) ---------- */
+
+  // Texte sur plusieurs lignes ; renvoie la position de la ligne suivante.
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    let line = '';
+    for (const word of text.split(' ')) {
+      const test = line ? `${line} ${word}` : word;
+      if (line && ctx.measureText(test).width > maxWidth) {
+        ctx.fillText(line, x, y);
+        line = word;
+        y += lineHeight;
+      } else line = test;
+    }
+    if (line) ctx.fillText(line, x, y);
+    return y + lineHeight;
+  }
+
+  const RULES = [
+    'Cette carte est strictement personnelle : elle ne peut être ni prêtée ni cédée.',
+    "Elle atteste la qualité de membre de l'ENSEA Junior Services pour la saison indiquée.",
+    "Elle doit être présentée à toute demande d'un responsable de l'EJS.",
+    'Son authenticité se vérifie en scannant le QR code au recto.',
+  ];
+  const ADDRESS = 'Cité Toucan, Rue A48 – Cocody, Abidjan';
+
+  async function drawBack(canvas, card = {}, options = {}) {
+    const logo = await getLogo();
+    canvas.width = W * SCALE;
+    canvas.height = H * SCALE;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.imageSmoothingQuality = 'high';
+
+    ctx.save();
+    if (!options.square) {
+      ctx.beginPath();
+      ctx.roundRect(0, 0, W, H, 37);
+      ctx.clip();
+    }
+
+    // Fond clair et doux
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#fbfdff');
+    bg.addColorStop(0.55, '#eef7fd');
+    bg.addColorStop(1, '#dcf0fb');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 18; i++) {
+      ctx.strokeStyle = 'rgba(36,130,200,.06)';
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 8) {
+        const t = x / W;
+        const y = 400 + Math.sin(t * Math.PI * 2 + i * 0.15) * (120 - i * 6) + (i - 9) * 8;
+        if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Panneau bleu ciel très léger à gauche, bord courbe comme le toit du logo
+    const panel = (right, bulge) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(right, 0);
+      ctx.quadraticCurveTo(right + bulge, H / 2, right, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    panel(300, 40);
+    const soft = ctx.createLinearGradient(0, 0, 0, H);
+    soft.addColorStop(0, 'rgba(93,188,236,.20)');
+    soft.addColorStop(1, 'rgba(93,188,236,.30)');
+    ctx.fillStyle = soft;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(93,188,236,.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(300, 0);
+    ctx.quadraticCurveTo(340, H / 2, 300, H);
+    ctx.stroke();
+
+    // Logo
+    const cx = 160, ls = 172, lx = cx - ls / 2, ly = 78;
+    ctx.save();
+    ctx.shadowColor = 'rgba(10,15,120,.12)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 6;
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, ls, ls, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, ls, ls, 22);
+    ctx.clip();
+    if (logo) drawContain(ctx, logo, lx + 8, ly + 8, ls - 16, ls - 16);
+    else {
+      ctx.textAlign = 'center';
+      fitText(ctx, 'EJS', cx, ly + 104, ls - 20, 60, 800, C.navy);
+    }
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.navy;
+    ctx.font = `800 32px ${FONT}`;
+    spacing(ctx, 3);
+    ctx.fillText('ENSEA', cx, 310);
+    ctx.font = `700 20px ${FONT}`;
+    spacing(ctx, 2);
+    ctx.fillText('JUNIOR SERVICES', cx, 340);
+    spacing(ctx, 0);
+    ctx.fillStyle = C.label;
+    ctx.font = `italic 400 15px ${FONT}`;
+    ctx.fillText("Junior-Entreprise de l'ENSEA", cx, 368);
+
+    // Saison
+    ctx.strokeStyle = 'rgba(63,92,150,.3)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - 70, 402);
+    ctx.lineTo(cx + 70, 402);
+    ctx.stroke();
+    ctx.fillStyle = C.label;
+    ctx.font = `600 13px ${FONT}`;
+    spacing(ctx, 3);
+    ctx.fillText('SAISON', cx, 432);
+    spacing(ctx, 0);
+    ctx.fillStyle = C.navy;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText(String(card.season || ''), cx, 466);
+    ctx.textAlign = 'left';
+
+    // Conditions d'utilisation
+    const tx = 372, tw = W - tx - 48;
+    ctx.fillStyle = C.label;
+    ctx.font = `700 15px ${FONT}`;
+    spacing(ctx, 2.5);
+    ctx.fillText("CONDITIONS D'UTILISATION", tx, 96);
+    spacing(ctx, 0);
+    ctx.fillStyle = C.sky;
+    ctx.fillRect(tx, 108, 64, 4);
+
+    let y = 156;
+    for (const rule of RULES) {
+      ctx.fillStyle = C.sky;
+      ctx.beginPath();
+      ctx.arc(tx + 6, y - 6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = C.ink;
+      ctx.font = `400 19px ${FONT}`;
+      y = wrapText(ctx, rule, tx + 24, y, tw - 24, 27) + 14;
+    }
+
+    // Carte trouvée
+    y += 26;
+    ctx.beginPath();
+    ctx.roundRect(tx - 4, y - 32, tw + 8, 88, 14);
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(93,188,236,.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = C.navy;
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillText("Carte trouvée ? Merci de la remettre au bureau de l'EJS :", tx + 14, y, tw - 20);
+    ctx.fillStyle = C.ink;
+    ctx.font = `400 18px ${FONT}`;
+    ctx.fillText(ADDRESS, tx + 14, y + 30, tw - 20);
+
+    // Bas de carte : fin bandeau bleu ciel
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, 600);
+    ctx.quadraticCurveTo(W * 0.5, 614, W, 598);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(93,188,236,.35)';
+    ctx.fill();
+    ctx.fillStyle = C.navy;
+    ctx.font = `500 13px ${FONT}`;
+    ctx.textAlign = 'center';
+    spacing(ctx, 0.5);
+    const site = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.host : '';
+    ctx.fillText(site ? `Vérifier une carte : ${site}` : 'Carte personnelle et non transférable', W / 2, H - 11);
+    spacing(ctx, 0);
+    ctx.textAlign = 'left';
+
     ctx.restore();
   }
 
@@ -382,5 +576,5 @@
     return new Blob([src.subarray(0, 33), chunk, src.subarray(33)], { type: 'image/png' }); // 33 = signature + IHDR
   }
 
-  window.EJSCard = { drawCard, toPng, WIDTH: W, HEIGHT: H };
+  window.EJSCard = { drawCard, drawBack, toPng, WIDTH: W, HEIGHT: H };
 })();
